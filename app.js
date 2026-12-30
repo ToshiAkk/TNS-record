@@ -4,11 +4,11 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 let db = load();
 let tab = 'input';
-// 場所の初期値は端末内の設定から取る（プログラムには書かない）
-const freshMatch = () => ({ ...newMatch(), place: db.defaultPlace || '' });
+// 初期値は、最後に新しく記録した試合の値
+const freshMatch = () => ({ ...newMatch(), ...db.last });
 let draft = freshMatch();
 let addFlags = {}; // 手入力した名前をメンバーに追加するか
-let activeSlot = 'partner';
+let activeSlot = ''; // 空なら自動で選ぶ
 
 function load() {
   try {
@@ -48,7 +48,9 @@ function setName(slot, v) { if (slot === 'partner') draft.partner = v; else draf
 
 // 名前の枠：ペア → 相手1 → 相手2 の順
 const slotIds = () => draft.format === 'ダブルス' ? ['partner', '0', '1'] : ['0'];
-const currentSlot = () => slotIds().includes(activeSlot) ? activeSlot : slotIds()[0];
+// ペアが入っていれば、相手1の枠から始める
+const currentSlot = () => slotIds().includes(activeSlot) ? activeSlot
+  : draft.format === 'ダブルス' && draft.partner ? '0' : slotIds()[0];
 
 function namePicker() {
   const dbl = draft.format === 'ダブルス';
@@ -67,7 +69,7 @@ function namePicker() {
 
 function inputView() {
   const dbl = draft.format === 'ダブルス';
-  const places = [...new Set([db.defaultPlace, ...db.matches.map(m => m.place)].filter(Boolean))];
+  const places = [...new Set(db.matches.map(m => m.place).filter(Boolean))];
   const scores = [0, 1, 2, 3, 4, 5, 6, 7];
   const shown = v => v === '' ? '?' : v;
   return [
@@ -103,11 +105,14 @@ function saveMatch() {
   }
   const editing = Boolean(m.id);
   if (editing) db.matches = db.matches.map(x => x.id === m.id ? m : x);
-  else db.matches.push({ ...m, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` });
+  else {
+    db.matches.push({ ...m, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}` });
+    db.last = carryOver(m, db.last);
+  }
   if (!save()) return;
   draft = freshMatch();
   addFlags = {};
-  activeSlot = 'partner';
+  activeSlot = '';
   if (editing) tab = 'list';
   render(true);
   toast(editing ? '変更しました' : '記録しました');
@@ -171,8 +176,6 @@ function settingsView() {
       `<div class="member"><span>${esc(n)}</span><button class="chip" data-remove="${i}">削除</button></div>`).join('')}
       <div class="name-row"><input type="text" id="newMember" placeholder="名前"></div>
       <div class="name-row"><button class="secondary" data-act="addMember">メンバーを追加</button></div>`)
-    + block('場所の初期値', `<input type="text" id="defaultPlace" placeholder="よく使う場所" value="${esc(db.defaultPlace || '')}">
-      <div class="name-row"><button class="secondary" data-act="savePlace">初期値を保存</button></div>`)
     + block('データ', `<button class="secondary" data-act="csv">CSVを書き出す（Excel分析用）</button>
       <button class="secondary" data-act="backup">バックアップを保存</button>
       <button class="secondary" data-act="restore">バックアップから復元</button>
@@ -200,7 +203,7 @@ async function restore(file) {
       && d.matches.every(m => m.id && m.date && Array.isArray(m.opponents) && Number.isInteger(m.my) && Number.isInteger(m.opp));
     if (!ok) throw new Error('format');
     if (!confirm(`今の記録（${db.matches.length}試合）を、バックアップ（${d.matches.length}試合）で置き換えますか？`)) return;
-    db = { matches: d.matches, members: d.members, defaultPlace: String(d.defaultPlace || '') };
+    db = { matches: d.matches, members: d.members, last: d.last };
     if (save()) { draft = freshMatch(); render(); toast('復元しました'); }
   } catch (e) {
     alert('このファイルは読み込めません。');
@@ -244,7 +247,7 @@ document.addEventListener('click', e => {
   if (d.edit) {
     draft = structuredClone(db.matches.find(m => m.id === d.edit));
     addFlags = {};
-    activeSlot = 'partner';
+    activeSlot = '';
     tab = 'input';
     return render(true);
   }
@@ -255,14 +258,14 @@ document.addEventListener('click', e => {
     return render();
   }
   if (d.act === 'save') return saveMatch();
-  if (d.act === 'cancel') { draft = freshMatch(); addFlags = {}; activeSlot = 'partner'; tab = 'list'; return render(true); }
+  if (d.act === 'cancel') { draft = freshMatch(); addFlags = {}; activeSlot = ''; tab = 'list'; return render(true); }
   if (d.act === 'delete') {
     if (!confirm('この試合を削除しますか？')) return;
     db.matches = db.matches.filter(m => m.id !== draft.id);
     save();
     draft = freshMatch();
     addFlags = {};
-    activeSlot = 'partner';
+    activeSlot = '';
     tab = 'list';
     return render(true);
   }
@@ -273,14 +276,6 @@ document.addEventListener('click', e => {
     db.members.push(name);
     save();
     return render();
-  }
-  if (d.act === 'savePlace') {
-    const before = db.defaultPlace || '';
-    db.defaultPlace = $('#defaultPlace').value.trim();
-    if (!save()) return;
-    if (!draft.id && draft.place === before) draft.place = db.defaultPlace;
-    render();
-    return toast('保存しました');
   }
   if (d.act === 'csv') return exportFile(`tennis-${today()}.csv`, toCSV(sorted()), 'text/csv');
   if (d.act === 'backup') return exportFile(`tennis-backup-${today()}.json`, JSON.stringify(db), 'application/json');

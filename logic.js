@@ -17,9 +17,17 @@ function today() {
 function newMatch() {
   return {
     id: '', date: today(), format: 'ダブルス', opponents: ['', ''], partner: '',
-    side: '', serve: '', my: '', opp: '', status: '決着', focus: 3,
-    type: '練習', court: 'オムニ', place: '', memo: '',
+    side: '', serve: '', my: '', opp: '', status: '決着', focus: '',
+    type: '', court: '', place: '', memo: '',
   };
+}
+
+// 次の入力に引き継ぐ項目（日付・相手・スコア・終了状況・メモは引き継がない）
+// シングルスにはペアとサイドがないので、直前のダブルスの値を残す
+function carryOver(m, last = {}) {
+  const c = { format: m.format, partner: m.partner, side: m.side, serve: m.serve, focus: m.focus, type: m.type, court: m.court, place: m.place };
+  if (m.format === 'シングルス') Object.assign(c, { partner: last.partner || '', side: last.side || '' });
+  return c;
 }
 
 // 途中終了は勝敗をつけない
@@ -69,4 +77,4 @@ function toCSV(matches) {
   return '\uFEFF' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
 }
 
-if (typeof module !== 'undefined') module.exports = { newMatch, resultOf, summarize, groupBy, toCSV };
+if (typeof module !== 'undefined') module.exports = { newMatch, carryOver, resultOf, summarize, groupBy, toCSV };
