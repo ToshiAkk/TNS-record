@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="テニス記録">
+<meta name="theme-color" content="#1f6f4a">
+<title>テニス試合記録</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1 id="title">試合を記録</h1></header>
+<main id="main"></main>
+<nav>
+  <button data-tab="input">入力</button>
+  <button data-tab="list">一覧</button>
+  <button data-tab="stats">集計</button>
+  <button data-tab="settings">設定</button>
+</nav>
+<div id="toast"></div>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

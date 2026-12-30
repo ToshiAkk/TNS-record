@@ -1,0 +1,72 @@
+// 画面に依存しない処理（初期値・勝敗判定・集計・CSV）
+const OPTIONS = {
+  format: ['ダブルス', 'シングルス'],
+  side: ['デュース', 'アド'],
+  status: ['決着', '途中終了'],
+  focus: [1, 2, 3, 4, 5],
+  type: ['練習', '大会', 'その他'],
+  court: ['オムニ', 'ハード', 'クレー', 'その他'],
+};
+
+function today() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function newMatch() {
+  return {
+    id: '', date: today(), format: 'ダブルス', opponents: ['', ''], partner: '',
+    side: '', serve: '', my: '', opp: '', status: '決着', focus: 3,
+    type: '練習', court: 'オムニ', place: '', memo: '',
+  };
+}
+
+// 途中終了は勝敗をつけない
+function resultOf(m) {
+  if (m.status === '途中終了') return '途中終了';
+  if (m.my > m.opp) return '勝ち';
+  if (m.my < m.opp) return '負け';
+  return '引き分け';
+}
+
+function summarize(list) {
+  const s = { count: list.length, win: 0, lose: 0, draw: 0, my: 0, opp: 0 };
+  for (const m of list) {
+    const r = resultOf(m);
+    if (r === '勝ち') s.win++;
+    if (r === '負け') s.lose++;
+    if (r === '引き分け') s.draw++;
+    s.my += m.my;
+    s.opp += m.opp;
+  }
+  s.winRate = s.win + s.lose ? Math.round(100 * s.win / (s.win + s.lose)) : null;
+  s.gameRate = s.my + s.opp ? Math.round(100 * s.my / (s.my + s.opp)) : null;
+  return s;
+}
+
+// keysOf は1試合が属する分類（複数可）を返す
+function groupBy(list, keysOf) {
+  const map = new Map();
+  for (const m of list) {
+    for (const k of [].concat(keysOf(m))) {
+      if (k === '' || k === undefined) continue;
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(m);
+    }
+  }
+  return [...map].map(([key, ms]) => ({ key, ...summarize(ms) }));
+}
+
+function toCSV(matches) {
+  const head = ['日付', '形式', '対戦相手1', '対戦相手2', 'ペア', 'サイド', 'サービス順', '自分', '相手', '結果', '終了状況', '集中力', '試合の種類', 'コート', '場所', 'メモ'];
+  const rows = matches.map(m => [m.date, m.format, m.opponents[0], m.opponents[1], m.partner, m.side, m.serve, m.my, m.opp, resultOf(m), m.status, m.focus, m.type, m.court, m.place, m.memo]);
+  const cell = v => {
+    let s = String(v ?? '');
+    if (/^[=+\-@]/.test(s)) s = "'" + s; // Excelで数式として実行されるのを防ぐ
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  return '\uFEFF' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+}
+
+if (typeof module !== 'undefined') module.exports = { newMatch, resultOf, summarize, groupBy, toCSV };
