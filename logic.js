@@ -14,6 +14,13 @@ function today() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+// 'YYYY-MM-DD' の曜日（日付が空なら空文字）
+function weekday(date) {
+  const [y, m, d] = String(date).split('-').map(Number);
+  return y && m && d ? '日月火水木金土'[new Date(y, m - 1, d).getDay()] : '';
+}
+const withWeekday = date => weekday(date) ? `${date}（${weekday(date)}）` : date;
+
 function newMatch() {
   return {
     id: '', date: today(), no: '', format: 'ダブルス', opponents: ['', ''], partner: '',
@@ -84,8 +91,8 @@ function groupBy(list, keysOf) {
 }
 
 function toCSV(matches) {
-  const head = ['日付', '試合順', '形式', '対戦相手1', '対戦相手2', 'ペア', 'サイド', 'サービス順', '自分', '相手', '結果', '終了状況', '集中力', '試合の種類', 'コート', '場所', 'メモ'];
-  const rows = matches.map(m => [m.date, m.no, m.format, m.opponents[0], m.opponents[1], m.partner, m.side, m.serve, m.my, m.opp, resultOf(m), m.status, m.focus, m.type, m.court, m.place, m.memo]);
+  const head = ['日付', '曜日', '試合順', '形式', '対戦相手1', '対戦相手2', 'ペア', 'サイド', 'サービス順', '自分', '相手', '結果', '終了状況', '集中力', '試合の種類', 'コート', '場所', 'メモ'];
+  const rows = matches.map(m => [m.date, weekday(m.date), m.no, m.format, m.opponents[0], m.opponents[1], m.partner, m.side, m.serve, m.my, m.opp, resultOf(m), m.status, m.focus, m.type, m.court, m.place, m.memo]);
   const cell = v => {
     let s = String(v ?? '');
     if (/^[=+\-@]/.test(s)) s = "'" + s; // Excelで数式として実行されるのを防ぐ
@@ -94,4 +101,4 @@ function toCSV(matches) {
   return '\uFEFF' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
 }
 
-if (typeof module !== 'undefined') module.exports = { nextNo, renameMember, newMatch, carryOver, resultOf, summarize, groupBy, toCSV };
+if (typeof module !== 'undefined') module.exports = { weekday, withWeekday, nextNo, renameMember, newMatch, carryOver, resultOf, summarize, groupBy, toCSV };

@@ -84,7 +84,7 @@ function inputView() {
   const scores = [0, 1, 2, 3, 4, 5, 6, 7];
   const shown = v => v === '' ? '?' : v;
   return [
-    block('日付', `<input type="date" data-text="date" value="${esc(draft.date)}">`),
+    block('日付', `<div class="date-row"><input type="date" data-text="date" value="${esc(draft.date)}"><b id="weekday">${weekday(draft.date) ? `（${weekday(draft.date)}）` : ''}</b></div>`),
     block('何試合目', chips('no', Array.from({ length: Math.max(10, draft.no || 0) }, (_, i) => i + 1))),
     block('形式', chips('format', OPTIONS.format)),
     namePicker(),
@@ -128,7 +128,7 @@ function saveMatch() {
   if (editing) tab = 'list';
   render(true);
   const r = resultOf(m);
-  toast(`✓ ${editing ? '変更しました' : '記録しました'}\n${m.date}${m.no ? `　${m.no}試合目` : ''}　${m.my} - ${m.opp}　${r}`, true);
+  toast(`✓ ${editing ? '変更しました' : '記録しました'}\n${withWeekday(m.date)}${m.no ? `　${m.no}試合目` : ''}　${m.my} - ${m.opp}　${r}`, true);
 }
 
 // ---------- 一覧 ----------
@@ -142,7 +142,7 @@ function listView() {
     const badge = r === '途中終了' ? '<span class="badge">途中終了</span>' : '';
     const opp = m.opponents.filter(Boolean).join('・') || '相手未入力';
     return `<section><button class="match" data-edit="${esc(m.id)}">
-      <div class="top"><span>${esc(m.date)}${m.no ? `　${esc(m.no)}試合目` : ''}　${esc(m.type)}</span><span>${esc(m.place)}</span></div>
+      <div class="top"><span>${esc(withWeekday(m.date))}${m.no ? `　${esc(m.no)}試合目` : ''}　${esc(m.type)}</span><span>${esc(m.place)}</span></div>
       <div class="result ${cls}">${m.my} - ${m.opp}　${r === '途中終了' ? '' : r}${badge}</div>
       <div>vs ${esc(opp)}${m.partner ? `　（ペア: ${esc(m.partner)}）` : ''}</div>
       ${m.memo ? `<div class="note">${esc(m.memo)}</div>` : ''}
@@ -319,6 +319,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const d = e.target.dataset;
   if (d.text) draft[d.text] = e.target.value;
+  if (d.text === 'date') $('#weekday').textContent = weekday(draft.date) ? `（${weekday(draft.date)}）` : '';
   if (d.text === 'date' && !draft.id && !noChosen) {
     // 日付の選択中に画面を作り直さないよう、ボタンの表示だけ変える
     draft.no = nextNo(db.matches, draft.date);
