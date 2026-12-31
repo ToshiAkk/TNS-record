@@ -5,7 +5,15 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let db = load();
 let tab = 'input';
 // 初期値は、最後に新しく記録した試合の値
-const freshMatch = () => ({ ...newMatch(), ...db.last });
+// 試合番号だけは、その日の記録数から決める
+function freshMatch() {
+  const m = { ...newMatch(), ...db.last };
+  noChosen = false;
+  m.no = nextNo(db.matches, m.date);
+  return m;
+}
+let noChosen = false; // 試合番号を手で選んだか
+let renaming = -1; // 名前を変更中のメンバー
 let draft = freshMatch();
 let addFlags = {}; // 手入力した名前をメンバーに追加するか
 let activeSlot = ''; // 空なら自動で選ぶ
@@ -74,6 +82,7 @@ function inputView() {
   const shown = v => v === '' ? '?' : v;
   return [
     block('日付', `<input type="date" data-text="date" value="${esc(draft.date)}">`),
+    block('何試合目', chips('no', Array.from({ length: Math.max(10, draft.no || 0) }, (_, i) => i + 1))),
     block('形式', chips('format', OPTIONS.format)),
     namePicker(),
     dbl ? block('サイド', chips('side', OPTIONS.side)) : '',
@@ -119,7 +128,7 @@ function saveMatch() {
 }
 
 // ---------- 一覧 ----------
-const sorted = () => [...db.matches].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+const sorted = () => [...db.matches].sort((a, b) => b.date.localeCompare(a.date) || (b.no || 0) - (a.no || 0) || b.id.localeCompare(a.id));
 
 function listView() {
   if (!db.matches.length) return block('一覧', 'まだ記録がありません。');
@@ -129,7 +138,7 @@ function listView() {
     const badge = r === '途中終了' ? '<span class="badge">途中終了</span>' : '';
     const opp = m.opponents.filter(Boolean).join('・') || '相手未入力';
     return `<section><button class="match" data-edit="${esc(m.id)}">
-      <div class="top"><span>${esc(m.date)}　${esc(m.type)}</span><span>${esc(m.place)}</span></div>
+      <div class="top"><span>${esc(m.date)}${m.no ? `　${esc(m.no)}試合目` : ''}　${esc(m.type)}</span><span>${esc(m.place)}</span></div>
       <div class="result ${cls}">${m.my} - ${m.opp}　${r === '途中終了' ? '' : r}${badge}</div>
       <div>vs ${esc(opp)}${m.partner ? `　（ペア: ${esc(m.partner)}）` : ''}</div>
       ${m.memo ? `<div class="note">${esc(m.memo)}</div>` : ''}
@@ -158,6 +167,7 @@ function statsView() {
       <div>${pct(s.winRate)}<small>勝率</small></div>
       <div>${pct(s.gameRate)}<small>ゲーム取得率</small></div></div></section>`
     + table('月ごと', byKey(groupBy(all, m => m.date.slice(0, 7))).reverse())
+    + table('何試合目', byKey(groupBy(all, m => m.no)).sort((a, b) => a.key - b.key))
     + table('形式', groupBy(all, m => m.format))
     + table('対戦相手', byCount(groupBy(all, m => m.opponents)))
     + table('ペア', byCount(groupBy(all, m => m.partner)))
@@ -173,7 +183,9 @@ function statsView() {
 // ---------- 設定 ----------
 function settingsView() {
   return block('チームのメンバー', `${db.members.map((n, i) =>
-      `<div class="member"><span>${esc(n)}</span><button class="chip" data-remove="${i}">削除</button></div>`).join('')}
+      i === renaming
+      ? `<div class="member"><input type="text" id="renameInput" value="${esc(n)}"><button class="chip" data-rename-save="${i}">保存</button><button class="chip" data-rename="-1">やめる</button></div>`
+      : `<div class="member"><span>${esc(n)}</span><span class="actions"><button class="chip" data-rename="${i}">名前変更</button><button class="chip" data-remove="${i}">削除</button></span></div>`).join('')}
       <div class="name-row"><input type="text" id="newMember" placeholder="名前"></div>
       <div class="name-row"><button class="secondary" data-act="addMember">メンバーを追加</button></div>`)
     + block('データ', `<button class="secondary" data-act="csv">CSVを書き出す（Excel分析用）</button>
@@ -225,10 +237,26 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
-  if (d.tab) { tab = d.tab; return render(true); }
+  if (d.tab) { tab = d.tab; renaming = -1; return render(true); }
+  if (d.rename !== undefined) { renaming = Number(d.rename); return render(); }
+  if (d.renameSave !== undefined) {
+    const from = db.members[d.renameSave];
+    const to = $('#renameInput').value.trim();
+    if (!to) return toast('名前を入れてください');
+    if (to !== from) {
+      if (db.members.includes(to)) return toast('登録済みの名前です');
+      renameMember(db, from, to);
+      if (!save()) return;
+      renameMember({ members: [], matches: [draft] }, from, to); // 入力中の内容も直す
+      toast('変更しました');
+    }
+    renaming = -1;
+    return render();
+  }
   if (d.field) {
-    const numeric = ['serve', 'my', 'opp', 'focus'].includes(d.field);
+    const numeric = ['no', 'serve', 'my', 'opp', 'focus'].includes(d.field);
     const v = numeric ? Number(d.value) : d.value;
+    if (d.field === 'no') noChosen = true;
     const optional = d.field === 'side' || d.field === 'serve'; // もう一度押すと解除
     draft[d.field] = optional && draft[d.field] === v ? '' : v;
     if (draft.format === 'シングルス' && draft.serve > 2) draft.serve = '';
@@ -254,6 +282,7 @@ document.addEventListener('click', e => {
   if (d.remove !== undefined) {
     if (!confirm(`「${db.members[d.remove]}」をメンバーから削除しますか？（過去の記録は残ります）`)) return;
     db.members.splice(Number(d.remove), 1);
+    renaming = -1;
     save();
     return render();
   }
@@ -286,6 +315,11 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const d = e.target.dataset;
   if (d.text) draft[d.text] = e.target.value;
+  if (d.text === 'date' && !draft.id && !noChosen) {
+    // 日付の選択中に画面を作り直さないよう、ボタンの表示だけ変える
+    draft.no = nextNo(db.matches, draft.date);
+    document.querySelectorAll('[data-field="no"]').forEach(b => b.classList.toggle('on', Number(b.dataset.value) === draft.no));
+  }
   if (d.input !== undefined) {
     setName(d.input, e.target.value);
     const section = e.target.closest('section');
@@ -303,7 +337,10 @@ document.addEventListener('change', e => {
 let openedDate = today();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || openedDate === today()) return;
-  if (!draft.id && draft.date === openedDate) draft.date = today();
+  if (!draft.id && draft.date === openedDate) {
+    draft.date = today();
+    if (!noChosen) draft.no = nextNo(db.matches, draft.date);
+  }
   openedDate = today();
   if (tab === 'input') render();
 });

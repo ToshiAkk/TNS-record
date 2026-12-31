@@ -16,7 +16,7 @@ function today() {
 
 function newMatch() {
   return {
-    id: '', date: today(), format: 'ダブルス', opponents: ['', ''], partner: '',
+    id: '', date: today(), no: '', format: 'ダブルス', opponents: ['', ''], partner: '',
     side: '', serve: '', my: '', opp: '', status: '決着', focus: '',
     type: '', court: '', place: '', memo: '',
   };
@@ -28,6 +28,23 @@ function carryOver(m, last = {}) {
   const c = { format: m.format, partner: m.partner, side: m.side, serve: m.serve, focus: m.focus, type: m.type, court: m.court, place: m.place };
   if (m.format === 'シングルス') Object.assign(c, { partner: last.partner || '', side: last.side || '' });
   return c;
+}
+
+// その日の次の試合番号
+function nextNo(matches, date) {
+  const day = matches.filter(m => m.date === date);
+  return Math.max(day.length, ...day.map(m => m.no || 0)) + 1;
+}
+
+// メンバー名の変更。過去の記録と次の初期値も合わせて直す
+function renameMember(db, from, to) {
+  const swap = n => n === from ? to : n;
+  db.members = db.members.map(swap);
+  for (const m of db.matches) {
+    m.partner = swap(m.partner);
+    m.opponents = m.opponents.map(swap);
+  }
+  if (db.last) db.last.partner = swap(db.last.partner);
 }
 
 // 途中終了は勝敗をつけない
@@ -67,8 +84,8 @@ function groupBy(list, keysOf) {
 }
 
 function toCSV(matches) {
-  const head = ['日付', '形式', '対戦相手1', '対戦相手2', 'ペア', 'サイド', 'サービス順', '自分', '相手', '結果', '終了状況', '集中力', '試合の種類', 'コート', '場所', 'メモ'];
-  const rows = matches.map(m => [m.date, m.format, m.opponents[0], m.opponents[1], m.partner, m.side, m.serve, m.my, m.opp, resultOf(m), m.status, m.focus, m.type, m.court, m.place, m.memo]);
+  const head = ['日付', '試合順', '形式', '対戦相手1', '対戦相手2', 'ペア', 'サイド', 'サービス順', '自分', '相手', '結果', '終了状況', '集中力', '試合の種類', 'コート', '場所', 'メモ'];
+  const rows = matches.map(m => [m.date, m.no, m.format, m.opponents[0], m.opponents[1], m.partner, m.side, m.serve, m.my, m.opp, resultOf(m), m.status, m.focus, m.type, m.court, m.place, m.memo]);
   const cell = v => {
     let s = String(v ?? '');
     if (/^[=+\-@]/.test(s)) s = "'" + s; // Excelで数式として実行されるのを防ぐ
@@ -77,4 +94,4 @@ function toCSV(matches) {
   return '\uFEFF' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
 }
 
-if (typeof module !== 'undefined') module.exports = { newMatch, carryOver, resultOf, summarize, groupBy, toCSV };
+if (typeof module !== 'undefined') module.exports = { nextNo, renameMember, newMatch, carryOver, resultOf, summarize, groupBy, toCSV };

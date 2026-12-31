@@ -39,7 +39,9 @@ th:first-child, td:first-child { text-align: left; }
 .big { display: flex; text-align: center; }
 .big div { flex: 1; font-size: 24px; font-weight: bold; }
 .big small { display: block; font-size: 11px; font-weight: normal; color: #5b6b63; }
-.member { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+.member { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 0; }
+.member input { flex: 1; min-width: 0; }
+.actions { display: flex; gap: 6px; }
 .note { font-size: 12px; color: #5b6b63; }
 #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: #1c2420; color: #fff; padding: 10px 18px; border-radius: 20px; opacity: 0; pointer-events: none; transition: opacity .2s; white-space: nowrap; z-index: 3; }
 #toast.show { opacity: .95; }
