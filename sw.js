@@ -1,5 +1,5 @@
 // 圏外でも開けるようにする。通信できれば最新版、できなければ保存分を使う
-const CACHE = 'tennis-v6';
+const CACHE = 'tennis-v7';
 const FILES = ['./', 'index.html', 'style.css', 'logic.js', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

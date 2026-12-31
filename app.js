@@ -36,11 +36,14 @@ function save() {
   }
 }
 
-function toast(text) {
+let toastTimer;
+function toast(text, success) {
   const t = $('#toast');
   t.textContent = text;
+  t.classList.toggle('success', Boolean(success));
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 1600);
+  clearTimeout(toastTimer); // 前のメッセージのタイマーで早く消えないようにする
+  toastTimer = setTimeout(() => t.classList.remove('show'), success ? 3500 : 2000);
 }
 
 // ---------- 入力 ----------
@@ -124,7 +127,8 @@ function saveMatch() {
   activeSlot = '';
   if (editing) tab = 'list';
   render(true);
-  toast(editing ? '変更しました' : '記録しました');
+  const r = resultOf(m);
+  toast(`✓ ${editing ? '変更しました' : '記録しました'}\n${m.date}${m.no ? `　${m.no}試合目` : ''}　${m.my} - ${m.opp}　${r}`, true);
 }
 
 // ---------- 一覧 ----------

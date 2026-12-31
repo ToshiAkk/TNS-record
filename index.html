@@ -13,15 +13,17 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><h1 id="title">試合を記録</h1></header>
-<main id="main"></main>
+<header>
+<h1 id="title">試合を記録</h1>
 <nav>
   <button data-tab="input">入力</button>
   <button data-tab="list">一覧</button>
   <button data-tab="stats">集計</button>
   <button data-tab="settings">設定</button>
 </nav>
-<div id="toast"></div>
+</header>
+<main id="main"></main>
+<div id="toast" role="status"></div>
 <script src="logic.js"></script>
 <script src="app.js"></script>
 </body>
